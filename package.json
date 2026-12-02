@@ -1,0 +1,49 @@
+{
+  "name": "orca-vscode-icons",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A VS Code Icons style file and folder icon theme for Orca.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "check": "node scripts/check.ts",
+    "import:upstream": "node scripts/import-upstream.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate": "orca plugin validate .",
+    "verify": "pnpm build && pnpm check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "sheet": "node scripts/sheet.ts",
+    "sanitize": "node scripts/sanitized-preview.ts",
+    "pack": "node scripts/pack.ts"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm lint-staged"
+  },
+  "lint-staged": {
+    "*.ts": [
+      "oxfmt",
+      "oxlint"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "giget": "^3.3.1",
+    "jiti": "^2.7.0",
+    "lint-staged": "^16.2.7",
+    "oxfmt": "^0.15.0",
+    "oxlint": "^1.45.0",
+    "simple-git-hooks": "^2.13.1",
+    "svgson": "^5.3.1",
+    "typescript": "^5.9.3",
+    "valibot": "^1.5.0",
+    "vitest": "^4.0.18"
+  }
+}

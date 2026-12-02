@@ -1,0 +1,21 @@
+{
+  "manifestVersion": 2,
+  "id": "vscode-icons",
+  "name": "VS Code Icons",
+  "version": "1.0.0",
+  "description": "VS Code Icons for Orca's file tree: 300 extensions, 131 special file names and 55 folder names, with expanded-folder variants.",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "data",
+  "contributes": {
+    "iconThemes": [
+      {
+        "id": "vscode-icons",
+        "title": "VS Code Icons",
+        "path": "icons/theme.json"
+      }
+    ]
+  }
+}

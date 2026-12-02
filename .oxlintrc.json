@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "node", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "env": {
+    "builtin": true,
+    "node": true
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": "warn",
+    "no-console": "off",
+    "vitest/valid-expect": "off",
+    "vitest/valid-title": "off",
+    "vitest/no-conditional-tests": "off"
+  },
+  "ignorePatterns": ["i", "icons", "src/mappings/generated.ts", ".cache", "upstream"],
+  "options": {
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["tests/**"],
+      "env": {
+        "vitest": true
+      }
+    }
+  ]
+}

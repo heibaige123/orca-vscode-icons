@@ -1,0 +1,15 @@
+{
+  "showFileIcons": true,
+  "showFolderIcons": true,
+  "showExpandedFolderIcons": true,
+  "fallbackFileIcon": "file",
+  "fallbackFolderIcon": "folder",
+  "fallbackFolderOpenIcon": "folder-open",
+  "customFileNames": {},
+  "customFileExtensions": {},
+  "customFolderNames": {},
+  "customFolderNamesExpanded": {},
+  "disableFileExtensions": [],
+  "disableFileNames": [],
+  "disableFolderNames": []
+}

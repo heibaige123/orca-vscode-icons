@@ -1,0 +1,8 @@
+node_modules/
+.cache/
+.idea/
+.DS_Store
+
+# Opt-in: `git submodule add https://github.com/vscode-icons/vscode-icons upstream`.
+# Not committed, because a gitlink makes the repository un-installable from Git.
+upstream/
