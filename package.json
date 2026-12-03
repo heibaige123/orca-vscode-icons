@@ -1,6 +1,6 @@
 {
   "name": "orca-vscode-icons",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "description": "VS Code Icons for Orca's file tree: 300 extensions, 131 special file names and 55 folder names, with expanded-folder variants, in a dark and a light flavour.",
   "keywords": [
