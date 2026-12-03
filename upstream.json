@@ -1,8 +1,9 @@
 {
   "repository": "https://github.com/vscode-icons/vscode-icons",
-  "commit": "7f39bfc0a70c50b303578c3a87f81ec01b1b19ef",
+  "commit": "866d4f48701ba71e39d309e9e519bcf2eaf1c3e2",
   "iconsDir": "icons",
   "manifestDir": "src/iconsManifest",
+  "manifestImports": ["src/models"],
   "manifestFiles": ["languages.ts", "supportedExtensions.ts", "supportedFolders.ts"],
   "defaults": {
     "file": "default_file.svg",

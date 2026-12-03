@@ -1,5 +1,6 @@
 /**
- * Tests against the artifact that ships: `icons/theme.json` and the SVGs in `i/`.
+ * Tests against the artifacts that ship: `icons/theme.json`, `icons/theme-light.json` and the SVGs
+ * in `i/`.
  *
  * The resolver tests prove the engine; these prove the product — that the files a user actually
  * sees resolve to the icon we meant, and that Orca will accept what we built.
@@ -13,34 +14,48 @@ import { describe, expect, it } from 'vitest'
 import { explainFileIcon, explainFolderIcon } from '../src/core/resolver.ts'
 import { countMappings, HOST_LIMITS, isValidNameKey } from '../src/core/types.ts'
 import type { IconTheme } from '../src/core/types.ts'
+import { LIGHT_VARIANTS } from '../src/mappings/generated.ts'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const raw = readFileSync(join(ROOT, 'icons/theme.json'), 'utf8')
+const lightRaw = readFileSync(join(ROOT, 'icons/theme-light.json'), 'utf8')
 const theme = JSON.parse(raw) as IconTheme & { schemaVersion: number }
+const lightTheme = JSON.parse(lightRaw) as IconTheme & { schemaVersion: number }
 const iconFiles = readdirSync(join(ROOT, 'i'))
 
 const file = (path: string): string | null => explainFileIcon(theme, path).icon
 const folder = (path: string, expanded = false): string | null =>
   explainFolderIcon(theme, path, expanded).icon
 
+/** Every path an artifact points at. */
+const pathsOf = (candidate: IconTheme): string[] => [
+  ...Object.values(candidate.icons),
+  ...Object.values(candidate.fileNames),
+  ...Object.values(candidate.fileExtensions),
+  ...Object.values(candidate.folderNames),
+  ...Object.values(candidate.folderNamesExpanded),
+]
+
 describe('shipped theme', () => {
   it('declares the artifact version Orca expects', () => {
     expect(theme.schemaVersion).toBe(1)
+    expect(lightTheme.schemaVersion).toBe(1)
   })
 
   it('stays inside the host limits', () => {
-    expect(countMappings(theme)).toBeLessThanOrEqual(HOST_LIMITS.maxMappings)
-    expect(Buffer.byteLength(raw, 'utf8')).toBeLessThanOrEqual(HOST_LIMITS.maxThemeJsonBytes)
+    for (const [name, candidate, source] of [
+      ['theme.json', theme, raw],
+      ['theme-light.json', lightTheme, lightRaw],
+    ] as const) {
+      expect(countMappings(candidate), name).toBeLessThanOrEqual(HOST_LIMITS.maxMappings)
+      expect(Buffer.byteLength(source, 'utf8'), name).toBeLessThanOrEqual(
+        HOST_LIMITS.maxThemeJsonBytes,
+      )
+    }
   })
 
   it('references only files that exist, and references all of them', () => {
-    const referenced = new Set<string>([
-      ...Object.values(theme.icons),
-      ...Object.values(theme.fileNames),
-      ...Object.values(theme.fileExtensions),
-      ...Object.values(theme.folderNames),
-      ...Object.values(theme.folderNamesExpanded),
-    ])
+    const referenced = new Set([...pathsOf(theme), ...pathsOf(lightTheme)])
     for (const path of referenced) {
       expect(path.startsWith('i/'), `${path} lives under i/`).toBe(true)
       expect(iconFiles).toContain(path.slice(2))
@@ -50,12 +65,14 @@ describe('shipped theme', () => {
   })
 
   it('ships SVGs the renderer can draw', () => {
+    // Orca's own gate: optional XML declaration, then `<svg` (`isPlausiblePluginIconSvg`).
+    const plausible = /^(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>/]/i
     let total = 0
     for (const name of iconFiles) {
       const path = join(ROOT, 'i', name)
       const svg = readFileSync(path, 'utf8')
       total += statSync(path).size
-      expect(svg.trimStart().startsWith('<svg'), name).toBe(true)
+      expect(plausible.test(svg.trimStart()), name).toBe(true)
       expect(svg.trimEnd().endsWith('</svg>'), name).toBe(true)
       expect(statSync(path).size, name).toBeLessThanOrEqual(HOST_LIMITS.maxSvgBytes)
       // Elements Orca's sanitizer removes would leave the icon half-drawn.
@@ -78,12 +95,51 @@ describe('shipped theme', () => {
   })
 })
 
+describe('light theme', () => {
+  it('maps exactly the keys the dark theme maps', () => {
+    for (const map of [
+      'fileNames',
+      'fileExtensions',
+      'folderNames',
+      'folderNamesExpanded',
+    ] as const) {
+      expect(Object.keys(lightTheme[map]), map).toEqual(Object.keys(theme[map]))
+    }
+    expect(lightTheme.icons).toEqual(theme.icons)
+  })
+
+  it('only swaps in the drawings upstream ships for a light background', () => {
+    const swapped = new Set<string>()
+    for (const map of [
+      'fileNames',
+      'fileExtensions',
+      'folderNames',
+      'folderNamesExpanded',
+    ] as const) {
+      for (const [key, path] of Object.entries(theme[map])) {
+        const expected = LIGHT_VARIANTS[path] ?? path
+        expect(lightTheme[map][key], `${map}.${key}`).toBe(expected)
+        if (expected !== path) {
+          swapped.add(path)
+        }
+      }
+    }
+    // The whole point of the second theme: something in it is actually different.
+    expect(swapped.size).toBeGreaterThan(0)
+  })
+
+  it('leaves icons alone when upstream has no light drawing', () => {
+    // TypeScript is one colour on either background, so both themes draw the same file.
+    expect(lightTheme.fileExtensions.ts).toBe(theme.fileExtensions.ts)
+  })
+})
+
 describe('file coverage', () => {
   const expected: [path: string, icon: string][] = [
     // languages
     ['src/index.ts', 'i/typescript.svg'],
     ['src/index.tsx', 'i/react-ts.svg'],
-    ['src/index.js', 'i/javascript.svg'],
+    ['src/index.js', 'i/js.svg'],
     ['src/index.jsx', 'i/react.svg'],
     ['app/main.py', 'i/python.svg'],
     ['src/lib.rs', 'i/rust.svg'],
@@ -120,7 +176,7 @@ describe('file coverage', () => {
     ['pom.xml', 'i/xml.svg'],
     ['setup.ini', 'i/ini.svg'],
     ['notes.csv', 'i/csv.svg'],
-    ['README.md', 'i/readme.svg'],
+    ['README.md', 'i/markdown.svg'],
     ['docs/guide.mdx', 'i/mdx.svg'],
     ['report.pdf', 'i/pdf.svg'],
     ['archive.tar.gz', 'i/zip.svg'],

@@ -23,6 +23,7 @@ const FILES = [
   'ICON-LICENSES.md',
   'icon-theme.json',
   'icons/theme.json',
+  'icons/theme-light.json',
   'icons/vendor-sources.json',
   'docs/ASSET-SOURCES.md',
   'LICENSES/CC-BY-SA-4.0.txt',

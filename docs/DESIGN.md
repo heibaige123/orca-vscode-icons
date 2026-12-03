@@ -35,10 +35,23 @@ Hard limits enforced by the host:
 | --- | --- | --- |
 | Mappings per theme (`icons` + all four maps) | 512 | The build fails past this; the table is budgeted. |
 | `theme.json` size | 16 KiB | The build fails past this. |
+| Icon themes per plugin | 32 | We contribute 2 (dark and light). |
 | One SVG | 64 KiB | Ours are ~300–600 B. |
-| All SVGs of one theme | 4 MiB | Ours are ~60 KB total. |
+| All SVGs of one theme | 4 MiB | Ours are ~590 KB across both themes. |
 | `fileExtensions` key | `^[A-Za-z0-9][A-Za-z0-9+._-]{0,31}$` | No leading dot: `.env` belongs in `fileNames`. |
 | `fileNames` / folder name key | 1–128 chars, no `/`, `\`, control chars | Keys are lowercased on parse. |
+
+### No light section, hence two themes
+
+The artifact is a `strictObject`: there is no `light` map, no `highContrast`, nothing that would let
+one theme draw differently per app theme (VS Code has one; this schema does not). Upstream draws 48
+of our icons twice for exactly that reason — `file_type_pnpm.svg` paints its grid white for a dark
+tree and `file_type_light_pnpm.svg` paints it #4e4e4e for a light one.
+
+So the plugin contributes the **same 501 mappings twice**, once at `icons/theme.json` and once at
+`icons/theme-light.json`, and the user picks in Settings. The importer vendors the `_light`
+drawings as `i/<name>-light.svg` and records the swap in `LIGHT_VARIANTS`; the light artifact is the
+dark one with each path replaced, so a theme can never map a key the other one does not.
 
 ### Renderer semantics we must match exactly
 
@@ -65,10 +78,13 @@ This repo therefore makes configuration a build step, which is honest and reprod
 
 ```text
 icon-theme.json  +  src/mappings/{curated,generated}.ts  +  i/*.svg
-                        │
-                        ▼  pnpm build   (scripts/build.ts)
-                  icons/theme.json   ← the artifact Orca loads
+                        │                                      │
+                        ▼  pnpm build   (scripts/build.ts)     │
+       icons/theme.json  +  icons/theme-light.json  ←────────────┘
 ```
+
+The two artifacts share one build: the mappings come from the same tables, and the light one is the
+dark one with `LIGHT_VARIANTS` applied, so a user mapping lands in both.
 
 `icon-theme.json` is the user's file: custom mappings, fallbacks and family switches. The build
 validates it, merges it over the defaults (user rules win), and fails with a readable error
@@ -83,6 +99,11 @@ patches into Orca.
 The mapping tables and the artwork both come from **vscode-icons**, pinned to one commit
 (`upstream.json`). Re-deriving "which suffix is which icon" by hand would be a worse copy of a
 file upstream already maintains.
+
+The pin is the **v13.0.0 release commit** (`866d4f4`), not `main`: what has to match is the plugin a
+user actually has installed in VS Code, and upstream's unreleased commits add icons and regroup
+file names (a `readme` icon for `README.md`, `reactts_official` swapped with `reactts`) that a stock
+install never shows. Pin, then `pnpm import:upstream --refresh`, and the tree follows.
 
 Upstream's own README splits its licensing:
 
@@ -108,8 +129,8 @@ plugin's tree is content-hashed and immutable, "download on first run" is not an
 ### What the importer changes
 
 `pnpm import:upstream` reads the pinned commit, rebuilds upstream's tables, picks a subset inside
-Orca's budget, and copies the referenced SVGs to `i/` with a short name (`file_type_typescript_official.svg`
-→ `i/typescript.svg`, because the theme JSON is capped at 16 KiB of paths). Two deliberate edits:
+Orca's budget, and copies the referenced SVGs to `i/` with a short name (`file_type_reactts.svg`
+→ `i/react-ts.svg`, because the theme JSON is capped at 16 KiB of paths). Three deliberate edits:
 
 - **`<use>` is inlined.** Orca's sanitizer drops `<use>` and `<symbol>`, and a handful of upstream
   icons are built entirely from them (`cargo.svg` is a symbol plus twenty `<use>` tiles, `poedit.svg`
@@ -117,11 +138,16 @@ Orca's budget, and copies the referenced SVGs to `i/` with a short name (`file_t
   `src/icons/inline.ts` replaces each reference with its content, applying `x`/`y`, `viewBox`
   scaling and the reference's own transform in the order the spec defines. Five icons are affected;
   `docs/ASSET-SOURCES.md` marks them and `vendor-sources.json` keeps the upstream hash beside ours.
+- **Light drawings are copied too**, as `i/<name>-light.svg`, for the 48 icons upstream ships as
+  `file_type_light_*.svg`. Nothing is recoloured: the light theme simply points at upstream's own
+  artwork, and only where upstream provides it.
 - **Nothing else is touched.** No recolouring, no redrawing, no optimisation pass. `pnpm check`
   re-hashes every file and fails if a byte moved.
 
 `pnpm sanitize` renders the whole set through a stand-in for Orca's sanitizer so the difference is
-visible rather than assumed: four icons lose a drop shadow (`<filter>`), and nothing loses geometry.
+visible rather than assumed: 8 of 251 icons lose something — seven lose a drop shadow (`<filter>`),
+`csv.svg` loses Inkscape's `<metadata>` — and nothing loses geometry. (`style` attributes survive:
+the host allowlists them, which is why upstream's Inkscape exports keep their colours.)
 
 ### Pinning without a committed submodule
 
@@ -156,7 +182,7 @@ src/mappings/    curated.ts (ours) + generated.ts (from upstream, do not edit)
 src/config/      icon-theme.json schema, defaults, validation
 src/icons/       inline.ts: the `<use>` expansion Orca's sanitizer makes necessary
 i/               the vendored SVGs (generated)
-icons/           theme.json (generated) + vendor-sources.json (provenance)
+icons/           theme.json and theme-light.json (generated) + vendor-sources.json (provenance)
 scripts/         import-upstream, build, check, pack, sheet, sanitized-preview
 tests/           resolver, theme, config, mappings, inline, upstream provenance
 ```

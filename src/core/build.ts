@@ -257,3 +257,30 @@ export function buildTheme({ source, config, inventory }: BuildOptions): BuildOu
 export function serializeTheme(theme: IconTheme): string {
   return `${JSON.stringify({ schemaVersion: 1, ...theme })}\n`
 }
+
+/**
+ * The same theme drawn with the icons upstream ships for light backgrounds.
+ *
+ * Orca's artifact has no `light` section — a theme is one set of SVGs — so the plugin contributes a
+ * second theme whose mappings are identical and whose paths point at `-light.svg` files. Anything
+ * without a light drawing keeps the one it had, so this never invents a missing file.
+ */
+export function lightTheme(
+  theme: IconTheme,
+  variants: Readonly<Record<string, IconPath>>,
+): IconTheme {
+  const pick = (path: IconPath): IconPath => variants[path] ?? path
+  const map = (entries: Record<string, IconPath>): Record<string, IconPath> =>
+    Object.fromEntries(Object.entries(entries).map(([key, path]) => [key, pick(path)]))
+  const icons: Partial<Record<IconSlot, IconPath>> = {}
+  for (const [name, path] of Object.entries(theme.icons)) {
+    icons[name as IconSlot] = pick(path)
+  }
+  return {
+    icons,
+    fileNames: map(theme.fileNames),
+    fileExtensions: map(theme.fileExtensions),
+    folderNames: map(theme.folderNames),
+    folderNamesExpanded: map(theme.folderNamesExpanded),
+  }
+}

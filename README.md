@@ -37,7 +37,17 @@ orca plugin dev reload .        # after pnpm build
 
 ## Turn it on
 
-Orca → **Settings → Appearance → Icon theme** → **VS Code Icons**.
+Orca → **Settings → Appearance → Icon theme**, then pick one of the two entries:
+
+| Entry | Use it when |
+| --- | --- |
+| **VS Code Icons (Dark)** | Orca's app theme is dark |
+| **VS Code Icons (Light)** | Orca's app theme is light |
+
+Orca's theme format has no light section — a theme is one set of SVGs — so the same 501 mappings ship
+twice. They differ only for the 48 icons upstream draws two ways: `pnpm-lock.yaml`'s white grid,
+vitest's white brackets, prisma's #d2d2d2 mark and so on are invisible on a light background, so the
+light theme points those at upstream's own `file_type_light_*.svg`.
 
 The picker also lists **Built-in**; choosing that returns to Orca's own icons. Turning the plugin
 off in **Settings → Plugins** does the same.
@@ -51,7 +61,7 @@ off in **Settings → Plugins** does the same.
 | Config and data | `json` `jsonc` `yaml` `yml` `toml` `xml` `ini` `env` `csv` `sql` `db` `prisma` `log` `diff` `map` `ipynb` |
 | Documents | `md` `mdx` `rst` `adoc` `tex` `txt` `pdf` `doc(x)` `xls(x)` `ppt(x)` `rtf` |
 | Media and archives | `png` `jpg` `gif` `webp` `svg` `ico` `psd` `ai` `sketch` · `mp3` `wav` `flac` `m4a` · `mp4` `mov` `webm` `mkv` · `ttf` `otf` `woff2` · `zip` `tar` `gz` `7z` `rar` `dmg` `deb` |
-| Special names | `Dockerfile` `docker-compose.yml` `Makefile` `CMakeLists.txt` `justfile` `package.json` `pnpm-lock.yaml` `tsconfig.json` `vite.config.ts` `vitest.config.ts` `webpack.config.js` `rollup.config.mjs` `eslint.config.js` `.eslintrc` `.prettierrc` `biome.json` `playwright.config.ts` `.gitignore` `.gitattributes` `.npmrc` `.nvmrc` `.editorconfig` `README.md` `LICENSE` `CODEOWNERS` |
+| Special names | `Dockerfile` `docker-compose.yml` `Makefile` `CMakeLists.txt` `justfile` `package.json` `pnpm-lock.yaml` `tsconfig.json` `vite.config.ts` `vitest.config.ts` `webpack.config.js` `rollup.config.mjs` `eslint.config.js` `.eslintrc` `.prettierrc` `biome.json` `playwright.config.ts` `.gitignore` `.gitattributes` `.npmrc` `.nvmrc` `.editorconfig` `LICENSE` `CODEOWNERS` |
 | Tests | `app.test.ts` `app.spec.tsx` `app.test.js` `app.spec.mjs` |
 | Folders | `.git` `.github` `.vscode` `node_modules` `src` `public` `assets` `components` `hooks` `services` `utils` `tests` `docs` `scripts` `dist` `build` `coverage` `config` `api` `lib` `bin` `packages` `android` `ios` `web` `server` `database` `kubernetes` … |
 

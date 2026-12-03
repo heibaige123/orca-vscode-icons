@@ -66,22 +66,38 @@ for (const path of recorded.keys()) {
 }
 
 /** 3. Every vendored icon is referenced, and every reference resolves. */
-const theme = JSON.parse(readFileSync(join(ROOT, 'icons/theme.json'), 'utf8')) as IconTheme
-const referenced = new Set<string>([
-  ...Object.values(theme.icons),
-  ...Object.values(theme.fileNames),
-  ...Object.values(theme.fileExtensions),
-  ...Object.values(theme.folderNames),
-  ...Object.values(theme.folderNamesExpanded),
-])
-for (const path of referenced) {
-  if (!existsSync(join(ROOT, path))) {
-    fail(`theme references ${path}, which does not exist`)
+const THEMES = ['icons/theme.json', 'icons/theme-light.json']
+const referenced = new Set<string>()
+for (const themePath of THEMES) {
+  const theme = JSON.parse(readFileSync(join(ROOT, themePath), 'utf8')) as IconTheme
+  const refs = [
+    ...Object.values(theme.icons),
+    ...Object.values(theme.fileNames),
+    ...Object.values(theme.fileExtensions),
+    ...Object.values(theme.folderNames),
+    ...Object.values(theme.folderNamesExpanded),
+  ]
+  for (const path of refs) {
+    referenced.add(path)
+    if (!existsSync(join(ROOT, path))) {
+      fail(`${themePath} references ${path}, which does not exist`)
+    }
+  }
+
+  const mappings = countMappings(theme)
+  if (mappings > HOST_LIMITS.maxMappings) {
+    fail(`${themePath} has ${mappings} mappings, over the ${HOST_LIMITS.maxMappings}-mapping limit`)
+  }
+  const themeBytes = statSync(join(ROOT, themePath)).size
+  if (themeBytes > HOST_LIMITS.maxThemeJsonBytes) {
+    fail(
+      `${themePath} is ${themeBytes} bytes, over the ${HOST_LIMITS.maxThemeJsonBytes}-byte limit`,
+    )
   }
 }
 for (const path of onDisk) {
   if (!referenced.has(path)) {
-    fail(`${path} is shipped but nothing references it`)
+    fail(`${path} is shipped but no theme references it`)
   }
 }
 
@@ -98,16 +114,9 @@ if (svgBytes > HOST_LIMITS.maxTotalSvgBytes) {
   fail(`icons total ${svgBytes} bytes, over the ${HOST_LIMITS.maxTotalSvgBytes}-byte limit`)
 }
 
+const theme = JSON.parse(readFileSync(join(ROOT, 'icons/theme.json'), 'utf8')) as IconTheme
 const mappings = countMappings(theme)
-if (mappings > HOST_LIMITS.maxMappings) {
-  fail(`${mappings} mappings, over the ${HOST_LIMITS.maxMappings}-mapping limit`)
-}
 const themeBytes = statSync(join(ROOT, 'icons/theme.json')).size
-if (themeBytes > HOST_LIMITS.maxThemeJsonBytes) {
-  fail(
-    `icons/theme.json is ${themeBytes} bytes, over the ${HOST_LIMITS.maxThemeJsonBytes}-byte limit`,
-  )
-}
 
 /** 5. Let Orca's own validator have the last word when the CLI is available. */
 function validateWithOrca(): void {
@@ -141,5 +150,5 @@ if (problems.length > 0) {
   process.exit(1)
 }
 console.log(
-  `[check] ok — ${mappings} mappings, ${themeBytes} bytes of JSON, ${onDisk.length} icons, ${(svgBytes / 1024).toFixed(0)} KiB`,
+  `[check] ok — ${THEMES.length} themes, ${mappings} mappings, ${themeBytes} bytes of JSON, ${onDisk.length} icons, ${(svgBytes / 1024).toFixed(0)} KiB`,
 )

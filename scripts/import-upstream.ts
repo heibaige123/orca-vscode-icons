@@ -40,6 +40,7 @@ import {
   MAX_KEYS_PER_ICON,
   OVERRIDES,
   PINNED_EXTENSION_KEYS,
+  PINNED_FOLDER_KEYS,
 } from '../src/mappings/curated.ts'
 import { inlineUse } from '../src/icons/inline.ts'
 import type { Mapping } from '../src/mappings/types.ts'
@@ -68,6 +69,8 @@ interface UpstreamConfig {
   commit: string
   iconsDir: string
   manifestDir: string
+  /** Directories the manifest modules import at runtime, so they can be evaluated. */
+  manifestImports: string[]
   manifestFiles: string[]
   defaults: { file: string; folder: string; folderOpen: string }
   license: string
@@ -79,6 +82,8 @@ interface UpstreamEntry {
   extensions?: string[]
   filename?: boolean
   disabled?: boolean
+  /** Upstream also draws this icon for light backgrounds (`file_type_light_<icon>.svg`). */
+  light?: boolean
   languages?: { ids: string | string[]; knownExtensions?: string[]; knownFilenames?: string[] }[]
   filenamesGlob?: string[]
   extensionsGlob?: string[]
@@ -121,27 +126,40 @@ function resolveSource(): string {
 }
 
 /**
+ * The directories the import reads out of the tarball.
+ *
+ * `icons/` is the artwork; the manifest modules are TypeScript, and the ones at 13.0.0 import
+ * `../models` for `FileFormat`, so that tree is needed too or `jiti` cannot evaluate them.
+ */
+function dirsToKeep(): string[] {
+  return [config.iconsDir, config.manifestDir, ...config.manifestImports]
+}
+
+/**
  * Put the pinned commit in `.cache/upstream`, unless it is already there.
  *
- * `giget` downloads the tarball of one commit and extracts the two directories we read; the stamp
- * file is what tells a re-run that the checkout is the pinned commit. Without `--refresh` the
- * tarball in giget's own cache is reused, so an import costs no network.
+ * `giget` downloads the tarball of one commit and extracts the directories we read; the stamp
+ * file is what tells a re-run that the checkout is the pinned commit *and* covers those
+ * directories, so adding one to `upstream.json` re-fetches instead of silently keeping the old
+ * subset. Without `--refresh` the tarball in giget's own cache is reused, so an import costs no
+ * network.
  */
 async function ensureCheckout(): Promise<void> {
+  const kept = dirsToKeep()
   const stamp = join(CHECKOUT, '.commit')
-  if (!refresh && existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === config.commit) {
+  const stampText = [config.commit, ...kept].join(' ')
+  if (!refresh && existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === stampText) {
     return
   }
   rmSync(CHECKOUT, { recursive: true, force: true })
   console.log(`[import] fetching ${config.repository} @ ${config.commit.slice(0, 12)}`)
-  const kept = [config.iconsDir, config.manifestDir]
   await downloadTemplate(`${PROVIDER}#${config.commit}`, {
     dir: CHECKOUT,
     preferOffline: !refresh,
-    // The tarball is the whole repository; only these two directories are written out.
+    // The tarball is the whole repository; only the directories we read are written out.
     ignore: (path) => !kept.some((dir) => path === dir || path.startsWith(`${dir}/`)),
   })
-  writeFileSync(stamp, `${config.commit}\n`)
+  writeFileSync(stamp, `${stampText}\n`)
 }
 
 /**
@@ -172,12 +190,14 @@ async function loadManifest(
 const byIcon = (a: UpstreamEntry, b: UpstreamEntry): number =>
   a.icon < b.icon ? -1 : a.icon > b.icon ? 1 : 0
 
-/** Mirrors upstream's `officialFilter`: disabled entries stay only for `*_official` icons. */
-function isOfficial(entry: UpstreamEntry): boolean {
-  if (!entry.icon) {
-    return false
-  }
-  return !entry.disabled || (entry.icon.endsWith('_official') && entry.icon !== 'json_official')
+/**
+ * Mirrors upstream's default filter in `ManifestBuilder.buildFiles`.
+ *
+ * `disabled: true` marks a variant that VS Code only shows with the `officialIcons` preset, which is
+ * off by default; keep the same default so the tree matches a stock vscode-icons install.
+ */
+function isEnabled(entry: UpstreamEntry): boolean {
+  return Boolean(entry.icon) && !entry.disabled
 }
 
 function combine(names: string[], extensions: string[]): string[] {
@@ -201,7 +221,7 @@ function buildUpstreamTables(files: UpstreamEntry[], folders: UpstreamEntry[]) {
   const names = new Map<string, string>()
   const folderNames = new Map<string, string>()
 
-  const kept = files.filter(isOfficial).toSorted(byIcon)
+  const kept = files.filter(isEnabled).toSorted(byIcon)
   for (const entry of kept) {
     for (const language of entry.languages ?? []) {
       for (const key of language.knownExtensions ?? []) {
@@ -225,7 +245,7 @@ function buildUpstreamTables(files: UpstreamEntry[], folders: UpstreamEntry[]) {
       }
     }
   }
-  for (const entry of folders.filter(isOfficial).toSorted(byIcon)) {
+  for (const entry of folders.filter(isEnabled).toSorted(byIcon)) {
     for (const key of entry.extensions ?? []) {
       folderNames.set(key.toLowerCase(), entry.icon)
     }
@@ -262,10 +282,22 @@ interface VendoredIcon {
   inlined: boolean
   /** Orca drops some of this icon's markup; it still draws, minus detail. */
   degraded: boolean
+  /** Set on a light variant: the dark path it stands in for. */
+  lightOf?: string
+}
+
+/** `file_type_pnpm.svg` → `file_type_light_pnpm.svg`; `folder_type_node_opened.svg` likewise. */
+function lightSource(fileName: string): string {
+  return fileName.replace('_type_', '_type_light_')
+}
+
+/** `i/pnpm.svg` → `i/pnpm-light.svg`. */
+function lightPath(path: string): string {
+  return path.replace(/\.svg$/, '-light.svg')
 }
 
 /**
- * Vendored file names, so `icon-theme.json` can say `"typescript"` instead of `"typescript_official"`.
+ * Vendored file names, so `icon-theme.json` can say `"react-ts"` instead of `"reactts_official"`.
  * Upstream ids that already read well are kept as they are.
  */
 function fileIconFile(iconId: string): string {
@@ -297,9 +329,14 @@ interface Selection {
   icons: Map<string, VendoredIcon>
   skipped: { key: string; icon: string }[]
   unknownCore: string[]
+  /** Dark path → light path, for the icons upstream draws differently on a light background. */
+  lightVariants: Record<string, string>
 }
 
-function select(tables: ReturnType<typeof buildUpstreamTables>): Selection {
+function select(
+  tables: ReturnType<typeof buildUpstreamTables>,
+  lightIcons: ReadonlySet<string>,
+): Selection {
   const skipped: Selection['skipped'] = []
   const states = new Map<string, 'ok' | 'degraded' | 'unusable'>()
   const stateOf = (fileName: string): 'ok' | 'degraded' | 'unusable' => {
@@ -400,6 +437,7 @@ function select(tables: ReturnType<typeof buildUpstreamTables>): Selection {
     isValidNameKey,
     (id) => folderIconFile(id, false),
     EXTRA_FOLDER_NAMES,
+    PINNED_FOLDER_KEYS,
   )
 
   const expandedRank = new Map(CORE_EXPANDED_FOLDER_ICONS.map((iconId, index) => [iconId, index]))
@@ -410,7 +448,7 @@ function select(tables: ReturnType<typeof buildUpstreamTables>): Selection {
     .filter(([, icon]) => canUse(folderIconFile(icon, true)))
 
   const icons = new Map<string, VendoredIcon>()
-  const addIcon = (path: string, source: string): void => {
+  const addIcon = (path: string, source: string, lightOfPath?: string): void => {
     if (icons.has(path)) {
       return
     }
@@ -427,20 +465,45 @@ function select(tables: ReturnType<typeof buildUpstreamTables>): Selection {
       upstreamSha256: createHash('sha256').update(upstream).digest('hex'),
       inlined: text !== upstream,
       degraded: DEGRADED.test(text),
+      ...(lightOfPath === undefined ? {} : { lightOf: lightOfPath }),
     })
   }
+  /**
+   * The icon plus, when upstream ships one, its light variant.
+   *
+   * Orca's artifact has no light section (docs/DESIGN.md §1), so a second theme points at these
+   * `-light.svg` files: upstream draws 32 of our icons with dark ink that a light file tree would
+   * otherwise wash out (a white pnpm grid, white vitest brackets, a #d2d2d2 prisma mark).
+   */
+  const addIconWithLight = (path: string, source: string, lightable: boolean): void => {
+    addIcon(path, source)
+    if (!lightable) {
+      return
+    }
+    const light = lightSource(source)
+    if (canUse(light)) {
+      addIcon(lightPath(path), light, path)
+    }
+  }
   for (const [, icon] of [...extensions, ...names]) {
-    addIcon(`i/${vendorName(icon)}.svg`, fileIconFile(icon))
+    addIconWithLight(`i/${vendorName(icon)}.svg`, fileIconFile(icon), lightIcons.has(icon))
   }
   for (const [, icon] of folders) {
-    addIcon(`i/folder-${icon}.svg`, folderIconFile(icon, false))
+    addIconWithLight(`i/folder-${icon}.svg`, folderIconFile(icon, false), lightIcons.has(icon))
   }
   for (const [, icon] of expanded) {
-    addIcon(`i/folder-${icon}-open.svg`, folderIconFile(icon, true))
+    addIconWithLight(`i/folder-${icon}-open.svg`, folderIconFile(icon, true), lightIcons.has(icon))
   }
   addIcon('i/file.svg', config.defaults.file)
   addIcon('i/folder.svg', config.defaults.folder)
   addIcon('i/folder-open.svg', config.defaults.folderOpen)
+
+  const lightVariants: Record<string, string> = {}
+  for (const icon of icons.values()) {
+    if (icon.lightOf !== undefined) {
+      lightVariants[icon.lightOf] = icon.path
+    }
+  }
 
   const extIcons = new Set(tables.extensions.values())
   const nameIcons = new Set(tables.names.values())
@@ -452,7 +515,7 @@ function select(tables: ReturnType<typeof buildUpstreamTables>): Selection {
     ...CORE_EXPANDED_FOLDER_ICONS.filter((id) => !folderIcons.has(id)).map((id) => `open:${id}`),
   ]
 
-  return { extensions, names, folders, expanded, icons, skipped, unknownCore }
+  return { extensions, names, folders, expanded, icons, skipped, unknownCore, lightVariants }
 }
 
 const quote = (value: string): string =>
@@ -509,6 +572,18 @@ export const UPSTREAM_COMMIT = ${quote(config.commit)}
     table('FILE_NAMES', selection.names, filePath),
     table('FOLDER_NAMES', selection.folders, (icon) => folderPath(icon, false)),
     table('FOLDER_NAMES_EXPANDED', selection.expanded, (icon) => folderPath(icon, true)),
+    `/**
+ * Icons upstream draws differently on a light background, as dark path → light path.
+ *
+ * Orca's artifact has no light section (docs/DESIGN.md §1), so the light theme Orca lists next to
+ * the dark one points these entries at the \`-light.svg\` files instead.
+ */
+export const LIGHT_VARIANTS: Readonly<Record<string, string>> = ${JSON.stringify(
+      selection.lightVariants,
+      null,
+      2,
+    )}
+`,
     `export const UPSTREAM_ICONS: Readonly<{
   fileExtensions: Readonly<Record<string, string>>
   fileNames: Readonly<Record<string, string>>
@@ -547,7 +622,7 @@ function writeSources(selection: Selection): void {
     commit: config.commit,
     license: config.license,
     licenseUrl: config.licenseUrl,
-    note: 'Renamed for a short theme-JSON path; five icons also inline <use>. sha256 is over the shipped bytes, upstreamSha256 over the original.',
+    note: 'Renamed for a short theme-JSON path; five icons also inline <use>, and 32 have a `-light.svg` sibling. sha256 is over the shipped bytes, upstreamSha256 over the original.',
     icons: [...selection.icons.values()]
       .map((icon) => ({
         path: icon.path,
@@ -595,8 +670,10 @@ Every SVG in \`i/\` is a verbatim copy of a file from **${config.repository}** a
 - The artwork is not redrawn or recoloured. The only edits are the file name and, for the icons
   marked \`<use> inlined\`, replacing \`<use>\`/\`<symbol>\` with the content they reference: Orca's
   SVG sanitizer drops those elements, so a browser would draw the icon and the file tree would not.
+  Icons marked \`light variant\` are upstream's own \`file_type_light_*.svg\`, shipped verbatim under
+  a \`-light.svg\` name for the second theme.
   \`sha256\` is the hash of the file in \`i/\`; \`icons/vendor-sources.json\` also records
-  \`upstreamSha256\` for the inlined ones.
+  \`upstreamSha256\` for the inlined ones and \`lightOf\` for the light variants.
 - Brand marks inside these icons remain the trademarks of their owners; see \`THIRD-PARTY-NOTICES.md\`.
 
 Regenerate with \`pnpm import:upstream\` (add \`--refresh\` to re-fetch the commit).
@@ -639,6 +716,7 @@ function report(selection: Selection): void {
       `=> ${mappings} mappings (cap 512)`,
       `theme.json ≈ ${(jsonBytes / 1024).toFixed(1)} KiB (cap 16)`,
       `icons ${selection.icons.size} files, ${(bytes / 1024).toFixed(0)} KiB (cap 4096)`,
+      `light variants ${Object.keys(selection.lightVariants).length}`,
       selection.skipped.length ? `skipped ${selection.skipped.length} keys` : '',
       selection.unknownCore.length
         ? `unknown core ids: ${[...new Set(selection.unknownCore)].join(', ')}`
@@ -657,7 +735,13 @@ if (SOURCE === CHECKOUT) {
 }
 const manifest = await loadManifest(SOURCE)
 const tables = buildUpstreamTables(manifest.files, manifest.folders)
-const selection = select(tables)
+/** Upstream ids that have a `_light` drawing; the second theme points at those. */
+const lightIcons = new Set(
+  [...manifest.files, ...manifest.folders]
+    .filter((entry) => entry.light)
+    .map((entry) => entry.icon),
+)
+const selection = select(tables, lightIcons)
 
 writeIcons(selection)
 writeSources(selection)

@@ -146,7 +146,6 @@ describe('required coverage', () => {
     '.npmrc',
     '.nvmrc',
     '.editorconfig',
-    'readme.md',
     'license',
     'codeowners',
   ]

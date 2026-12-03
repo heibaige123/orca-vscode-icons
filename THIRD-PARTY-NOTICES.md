@@ -20,15 +20,18 @@ The upstream README states the split explicitly:
 
 ### What we changed
 
-Two edits, both recorded per file in `icons/vendor-sources.json` and `docs/ASSET-SOURCES.md`:
+Three edits, all recorded per file in `icons/vendor-sources.json` and `docs/ASSET-SOURCES.md`:
 
-1. **The file name.** Upstream `icons/file_type_typescript_official.svg` ships here as
-   `i/typescript.svg`, because Orca caps the theme JSON at 16 KiB and the full path would not fit.
+1. **The file name.** Upstream `icons/file_type_reactts.svg` ships here as `i/react-ts.svg`, because
+   Orca caps the theme JSON at 16 KiB and the full path would not fit.
 2. **`<use>` is inlined in five icons** (`cargo`, `dlang`, `docker`, `folder-component`, `poedit`).
    Orca's SVG sanitizer drops `<use>` and `<symbol>`, so those icons would render blank in the file
    tree even though a browser draws them; `src/icons/inline.ts` replaces each reference with the
    content it points at. The artwork is not redrawn: same shapes, same colours, same geometry.
    `upstreamSha256` in `vendor-sources.json` is the hash of the original bytes.
+3. **Upstream's light drawings ship beside the dark ones**, as `i/<name>-light.svg`. They are
+   upstream's own `file_type_light_*.svg` / `folder_type_light_*.svg` files, copied unchanged; the
+   plugin's light theme is the only thing that points at them.
 
 `pnpm check` re-hashes every file in `i/` and fails if a byte moved. Because the artwork itself is
 unchanged, the ShareAlike term applies to the icons, not to this repository's MIT-licensed code.

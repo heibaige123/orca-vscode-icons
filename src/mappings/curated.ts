@@ -15,10 +15,10 @@ import type { Mapping } from './types.ts'
 
 /** Extensions, by upstream icon id, most important first. */
 export const CORE_FILE_ICONS: readonly string[] = [
-  'typescript_official',
-  'js_official',
-  'reactts_official',
-  'reactjs_official',
+  'typescript',
+  'js',
+  'reactts',
+  'reactjs',
   'python',
   'rust',
   'go',
@@ -81,7 +81,7 @@ export const CORE_FILE_ICONS: readonly string[] = [
   'tailwind',
   'postcss',
   'json',
-  'yaml_official',
+  'yaml',
   'toml',
   'xml',
   'ini',
@@ -123,12 +123,11 @@ export const CORE_NAME_ICONS: readonly string[] = [
   'npm',
   'docker',
   'git',
-  'readme',
+  'oxc',
   'license',
-  'tsconfig_official',
+  'tsconfig',
   'jsconfig',
   'codeowners',
-  'todo',
   'just',
   'editorconfig',
   'eslint',
@@ -239,6 +238,46 @@ export const CORE_EXPANDED_FOLDER_ICONS: readonly string[] = [
   'docs',
   'script',
   'dist',
+]
+
+/**
+ * Folder names that must survive the per-icon cap, in priority order.
+ *
+ * Upstream gives one icon a dozen spellings (`dist` also owns `build`, `release`, `target`,
+ * `output`…), and the cap keeps the shortest, so the name people actually type would otherwise
+ * lose to a variant. These come first; the remaining budget goes to the best-ranked aliases.
+ */
+export const PINNED_FOLDER_KEYS: readonly string[] = [
+  'src',
+  'tests',
+  'test',
+  'docs',
+  'doc',
+  'node_modules',
+  '.git',
+  '.github',
+  '.vscode',
+  'dist',
+  'build',
+  'public',
+  'assets',
+  'components',
+  'hooks',
+  'services',
+  'utils',
+  'tools',
+  'scripts',
+  'coverage',
+  'config',
+  'conf',
+  'images',
+  'icons',
+  'lib',
+  'bin',
+  'api',
+  'data',
+  'types',
+  'storybook',
 ]
 
 /** No single icon may take more keys than this, so one icon cannot eat the budget. */
@@ -416,7 +455,7 @@ export const EXTRA_FILE_NAMES: readonly Mapping[] = [
   ['package-lock.json', 'npm'],
   ['pnpm-lock.yaml', 'pnpm'],
   ['yarn.lock', 'yarn'],
-  ['tsconfig.json', 'tsconfig_official'],
+  ['tsconfig.json', 'tsconfig'],
   ['jsconfig.json', 'jsconfig'],
   ['.gitignore', 'git'],
   ['.gitattributes', 'git'],
@@ -434,7 +473,6 @@ export const EXTRA_FILE_NAMES: readonly Mapping[] = [
   ['webpack.config.js', 'webpack'],
   ['rollup.config.mjs', 'rollup'],
   ['eslint.config.js', 'eslint'],
-  ['readme.md', 'readme'],
   ['license', 'license'],
   ['codeowners', 'codeowners'],
   ['cmakelists.txt', 'cmake'],

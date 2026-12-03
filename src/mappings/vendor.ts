@@ -8,17 +8,12 @@
 /**
  * Upstream ids that are too long or too vague for a name a user types in `icon-theme.json`.
  *
- * The theme JSON is capped at 16 KiB, and `file_type_typescript_official.svg` costs 33 bytes on
- * every reference, so the long aliases pay for themselves several times over.
+ * The theme JSON is capped at 16 KiB, and `file_type_reactts.svg` costs on every reference, so the
+ * long aliases pay for themselves several times over.
  */
 export const VENDOR_ALIASES: Readonly<Record<string, string>> = {
-  js_official: 'javascript',
-  reactjs_official: 'react',
-  reactts_official: 'react-ts',
-  typescript_official: 'typescript',
-  typescriptdef_official: 'typescript-def',
-  tsconfig_official: 'tsconfig',
-  yaml_official: 'yaml',
+  reactjs: 'react',
+  reactts: 'react-ts',
   dartlang: 'dart',
   testts: 'test-ts',
   testjs: 'test-js',
@@ -29,7 +24,7 @@ export function vendorName(iconId: string): string {
   return VENDOR_ALIASES[iconId] ?? iconId.replace(/_official$/, '')
 }
 
-/** `typescript_official` → `i/typescript.svg`. */
+/** `reactts` → `i/react-ts.svg`. */
 export function fileIconPath(iconId: string): string {
   return `i/${vendorName(iconId)}.svg`
 }

@@ -66,7 +66,9 @@ function sanitize(source: string): Sanitized {
       const attributes = rest.replace(
         /(\s)([A-Za-z_:][\w:.-]*)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>]+)/g,
         (attribute: string, _space: string, key: string) => {
-          if (key === 'class' || key === 'style' || key === 'filter') {
+          // `style` survives (the host allowlists it, and upstream inkscape exports colour through
+          // it); `class` and a `filter` attribute do not.
+          if (key === 'class' || key === 'filter') {
             dropped.add(key)
             return ''
           }

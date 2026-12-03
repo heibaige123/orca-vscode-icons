@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { CONFIG_MESSAGES, ConfigError, DEFAULT_CONFIG, parseConfig } from '../src/config/schema.ts'
 import type { IconThemeConfig } from '../src/config/schema.ts'
-import { buildTheme, serializeTheme, ThemeBuildError } from '../src/core/build.ts'
+import { buildTheme, lightTheme, serializeTheme, ThemeBuildError } from '../src/core/build.ts'
 import { explainFileIcon, explainFolderIcon } from '../src/core/resolver.ts'
 import { HOST_LIMITS } from '../src/core/types.ts'
 
@@ -218,5 +218,41 @@ describe('buildTheme', () => {
     expect(JSON.parse(first).schemaVersion).toBe(1)
     expect(first).toBe(serializeTheme(build().theme))
     expect(Object.keys(JSON.parse(first).fileExtensions)).toEqual(['py', 'ts'])
+  })
+})
+
+describe('lightTheme', () => {
+  const variants = {
+    'i/typescript.svg': 'i/typescript-light.svg',
+    'i/folder-src.svg': 'i/folder-src-light.svg',
+    'i/folder-src-open.svg': 'i/folder-src-open-light.svg',
+  }
+
+  it('swaps the paths it was given and leaves the rest alone', () => {
+    const { theme } = build()
+    const light = lightTheme(theme, variants)
+    expect(light.fileExtensions.ts).toBe('i/typescript-light.svg')
+    expect(light.fileExtensions.py).toBe('i/python.svg')
+    expect(light.folderNames.src).toBe('i/folder-src-light.svg')
+    expect(light.folderNamesExpanded.src).toBe('i/folder-src-open-light.svg')
+    expect(light.icons).toEqual(theme.icons)
+  })
+
+  it('keeps every key, so the two themes only differ in artwork', () => {
+    const { theme } = build()
+    const light = lightTheme(theme, variants)
+    for (const map of [
+      'fileNames',
+      'fileExtensions',
+      'folderNames',
+      'folderNamesExpanded',
+    ] as const) {
+      expect(Object.keys(light[map])).toEqual(Object.keys(theme[map]))
+    }
+  })
+
+  it('is the dark theme when nothing has a light drawing', () => {
+    const { theme } = build()
+    expect(lightTheme(theme, {})).toEqual(theme)
   })
 })
