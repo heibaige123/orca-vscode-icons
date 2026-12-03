@@ -8,7 +8,9 @@ Orca has a first-class icon theme API, so this is a normal plugin — nothing he
 Orca. It is a `data` plugin: JSON and SVG, no code runs, and Orca installs it without an approval
 prompt.
 
-![What it looks like](docs/icon-sheet.png)
+![The cover: the same tree in the dark and the light theme](images/cover.png)
+
+The full set is in [`docs/icon-sheet.png`](./docs/icon-sheet.png).
 
 ## Install
 
@@ -180,6 +182,24 @@ nothing runs at install time.
 
 `docs/DESIGN.md` explains why the plugin looks the way it does, including the exact renderer
 semantics it has to match.
+
+## Listing in the plugin directory
+
+Orca's directory (`orca.dev/plugins`) is generated, not curated by hand: add the `orca-plugin` topic
+to this repository, push a `vX.Y.Z` tag, and the listing appears within an hour if it validates.
+
+```sh
+gh repo edit --add-topic orca-plugin
+git tag v1.1.1 && git push origin v1.1.1
+```
+
+Two things the directory checks that are easy to forget:
+
+- the manifest's `cover` (`images/cover.png`) is the only thing drawn on the card in the app —
+  `pnpm cover` regenerates its HTML from the shipped artifacts, and the render command is in the
+  header of `scripts/cover.ts`;
+- `orca plugin release-entry .` prints the catalog entry for the current commit, so the listing can
+  be checked locally before tagging.
 
 ## Licence
 

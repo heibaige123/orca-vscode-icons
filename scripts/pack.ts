@@ -26,6 +26,7 @@ const FILES = [
   'icons/theme-light.json',
   'icons/vendor-sources.json',
   'docs/ASSET-SOURCES.md',
+  'images/cover.png',
   'LICENSES/CC-BY-SA-4.0.txt',
 ]
 

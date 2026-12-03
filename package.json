@@ -1,6 +1,6 @@
 {
   "name": "orca-vscode-icons",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "A VS Code Icons style file and folder icon theme for Orca.",
@@ -21,6 +21,7 @@
     "validate": "orca plugin validate .",
     "verify": "pnpm build && pnpm check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "sheet": "node scripts/sheet.ts",
+    "cover": "node scripts/cover.ts",
     "sanitize": "node scripts/sanitized-preview.ts",
     "pack": "node scripts/pack.ts"
   },
