@@ -1,0 +1,45 @@
+name: verify
+
+# Orca installs a plugin by cloning the tag, so the built artifacts (`icons/theme.json`,
+# `icons/theme-light.json`, `i/*.svg`) are committed. Nothing here builds anything to publish:
+# the job exists so a commit that edits `src/mappings/*` without re-running `pnpm build` cannot
+# reach a `vX.Y.Z` tag, which is what the plugin directory actually ships.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Before `pnpm verify`: that script runs `pnpm build` first, which would rewrite a stale
+      # artifact and hide the drift. `--check` compares what is committed against a fresh build.
+      - name: Committed artifacts match a fresh build
+        run: node scripts/build.ts --check
+
+      - run: pnpm verify

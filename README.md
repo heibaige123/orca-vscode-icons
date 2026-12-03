@@ -1,5 +1,7 @@
 # VS Code Icons for Orca
 
+[![verify](https://github.com/heibaige123/orca-vscode-icons/actions/workflows/verify.yml/badge.svg)](https://github.com/heibaige123/orca-vscode-icons/actions/workflows/verify.yml)
+
 A file and folder icon theme for [Orca](https://orca.dev) built on the
 [vscode-icons](https://github.com/vscode-icons/vscode-icons) mapping rules: 300 extensions,
 131 special file names and 55 folder names, with different icons for expanded folders.
@@ -154,6 +156,7 @@ existing icon; the importer will complain about an id it cannot find.
 pnpm install
 pnpm verify             # build, check, typecheck, lint, format, tests
 pnpm import:upstream    # re-read the pinned commit and regenerate (--refresh re-fetches)
+pnpm cover              # .cache/cover.html: the marketplace cover, drawn from the artifacts
 pnpm sheet              # docs/icon-sheet.html: every icon at 16 px and 12 px
 pnpm sanitize           # what Orca's SVG sanitizer does to each icon
 pnpm pack               # clean directory for a folder install
@@ -171,7 +174,7 @@ make `orca plugin install <owner>/<repo>` fail. `docs/DESIGN.md` §3 has the det
 - `src/config/` — `icon-theme.json` parsing and defaults.
 - `src/icons/` — `inline.ts`, the `<use>` expansion Orca's sanitizer makes necessary.
 - `scripts/` — import, build, check, pack, sheet, sanitized preview.
-- `tests/` — 165 tests: the resolver as an executable spec of Orca's lookup order, the shipped
+- `tests/` — 173 tests: the resolver as an executable spec of Orca's lookup order, the shipped
   artifact, the config/build pipeline, the generated tables, the `<use>` inliner, and a provenance
   check that every mapping is what upstream resolves or something `curated.ts` declares.
 
@@ -182,6 +185,11 @@ nothing runs at install time.
 
 `docs/DESIGN.md` explains why the plugin looks the way it does, including the exact renderer
 semantics it has to match.
+
+Nothing is built in CI: Orca installs a plugin by cloning the tag, so `icons/theme.json`,
+`icons/theme-light.json` and `i/*.svg` are committed and the workflow only guards them — it runs
+`node scripts/build.ts --check` (committed artifacts versus a fresh build) before `pnpm verify`, so
+a commit that edits `src/mappings/*` without re-running `pnpm build` cannot reach a tag.
 
 ## Listing in the plugin directory
 

@@ -2,9 +2,27 @@
   "name": "orca-vscode-icons",
   "version": "1.1.1",
   "private": true,
-  "type": "module",
-  "description": "A VS Code Icons style file and folder icon theme for Orca.",
+  "description": "VS Code Icons for Orca's file tree: 300 extensions, 131 special file names and 55 folder names, with expanded-folder variants, in a dark and a light flavour.",
+  "keywords": [
+    "orca",
+    "orca-plugin",
+    "icon-theme",
+    "file-icons",
+    "folder-icons",
+    "vscode-icons",
+    "svg"
+  ],
   "license": "MIT",
+  "author": "heibaige123 (https://github.com/heibaige123)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/heibaige123/orca-vscode-icons.git"
+  },
+  "homepage": "https://github.com/heibaige123/orca-vscode-icons#readme",
+  "bugs": {
+    "url": "https://github.com/heibaige123/orca-vscode-icons/issues"
+  },
+  "type": "module",
   "engines": {
     "node": ">=24"
   },
